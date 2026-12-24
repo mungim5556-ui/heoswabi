@@ -4,7 +4,11 @@ __pycache__/
 *.pt
 *.onnx
 *.dxnn
+# 얼굴이 나올 수 있는 시험 영상과 그 결과물
+data/
 *.mp4
+*.MP4
 *.mov
+*.MOV
 *.csv
 .DS_Store

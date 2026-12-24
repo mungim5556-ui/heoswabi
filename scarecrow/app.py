@@ -13,8 +13,9 @@ from PIL import Image, ImageDraw, ImageFont
 
 from . import outputs
 from .config import Config
+from .pipeline import Pipeline
 from .pose import SKELETON, Person, YoloPose
-from .posture import Observation, Observer
+from .posture import Observation
 from .state import Event, Machine, State
 
 ALARMS = (Event.ALARM_FALL, Event.ALARM_IDLE, Event.ALARM_BUTTON)
@@ -127,7 +128,8 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
 
     cfg = Config().fast() if args.fast else Config()
-    pose, observer, machine = YoloPose(args.model), Observer(cfg), Machine(cfg)
+    pose, pipeline = YoloPose(args.model), Pipeline(cfg)
+    machine = pipeline.machine
     speaker, lora, screen = outputs.Speaker(args.mute), outputs.FakeLoRa(args.field), Screen()
     log_file = open(args.log, "w", newline="", encoding="utf-8-sig") if args.log else None
     log = csv.writer(log_file) if log_file else None
@@ -139,8 +141,7 @@ def main(argv: list[str] | None = None) -> None:
         for t, frame in read_frames(args.source):
             start = t if start is None else start
             person = pose(frame)
-            obs = observer.update(t, person)
-            events = machine.update(t, obs)
+            obs, events = pipeline.step(t, person)
 
             now = time.perf_counter()
             fps = 0.9 * fps + 0.1 / max(now - before, 1e-6) if fps else 1 / max(now - before, 1e-6)
@@ -156,8 +157,6 @@ def main(argv: list[str] | None = None) -> None:
                     events += machine.press_ok()
                 quit_now = key == ord("q")
 
-            if Event.ASK in events:
-                observer.forget_motion()
             react(events, speaker, lora)
             for e in events:
                 posture = obs.posture.value if obs else "사람 없음"

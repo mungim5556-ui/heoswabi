@@ -57,8 +57,10 @@ python -m scarecrow.app --fast
 | `scarecrow/pose.py` | 영상 → 관절 좌표. 키트에서는 여기를 NPU용으로 교체 |
 | `scarecrow/posture.py` | 관절 → 자세, 움직임, 팔 흔들기 |
 | `scarecrow/state.py` | 정상 · 확인 · 경보 상태 전이 |
+| `scarecrow/pipeline.py` | 위 판정과 상태 전이를 한 흐름으로 묶음 |
 | `scarecrow/outputs.py` | 사이렌, 음성, LoRa 알림(지금은 모의 송신) |
 | `scarecrow/app.py` | 실행과 화면 표시 |
+| `tools/evaluate.py` | 시험 영상 평가 ([촬영 안내](docs/test-plan.md)) |
 
 테스트: `python -m pytest`
 
