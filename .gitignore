@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.venv/
+*.pt
+*.onnx
+*.dxnn
+*.mp4
+*.mov
+*.csv
+.DS_Store
