@@ -14,6 +14,8 @@ class State(Enum):
 
 
 class Event(Enum):
+    IN_VIEW = "위치 좋음"
+    OUT_OF_VIEW = "위치 안 맞음"
     REST_ADVICE = "휴식 권고"
     ASK = "확인 질문"
     ANSWERED = "반응 확인"
@@ -49,6 +51,10 @@ class Machine:
         self.cfg = cfg
         self.state = State.NORMAL
         self.work_s = 0.0
+        self.placed = False  # 꽂은 자리에서 사람이 잘 보이는지 확인했는지
+        self._clear = _Timer(cfg.flicker_s)
+        self._clear_at: float | None = None
+        self._told_to_move = False
         self._t: float | None = None
         self._last_seen: float | None = None
         self._last_obs: Observation | None = None
@@ -69,6 +75,7 @@ class Machine:
         dt = min(t - self._t, 5.0) if self._t is not None else 0.0
         self._t = t
 
+        moved = self._view(t, obs)
         seen = obs is not None
         if seen:
             self._last_seen, self._last_obs = t, obs
@@ -83,6 +90,7 @@ class Machine:
 
         events: list[Event] = []
         if self.state is State.NORMAL:
+            events += moved
             events += self._work(t, dt, obs)
             if obs is not None and not self._quiet(t, obs.posture):
                 if lying_for >= cfg.lying_still_s or lying_any_for >= cfg.lying_any_s:
@@ -122,6 +130,26 @@ class Machine:
         if lost_for <= self.cfg.lost_hold_s:
             return Observation(self._last_obs.posture, still=self._last_obs.still)
         return None
+
+    def _view(self, t: float, obs: Observation | None) -> list[Event]:
+        """꽂은 자리가 알맞은지. 확인 질문이나 경보 중에는 말하지 않는다."""
+        cfg = self.cfg
+        if self._last_seen is not None and t - self._last_seen >= cfg.view_lost_s:
+            self.placed = False
+        clear_for = self._clear.update(t, obs is not None and obs.clear)
+        if self._clear_at is None or self.state is not State.NORMAL:
+            self._clear_at = t
+            return []
+        if clear_for >= cfg.view_settle_s:
+            self._clear_at, self._told_to_move = t, False
+            # 누워 있는 사람에게 "잘 보여요"라고 하지 않는다.
+            if not self.placed and obs is not None and obs.posture is not Posture.LYING:
+                self.placed = True
+                return [Event.IN_VIEW]
+        elif not self._told_to_move and t - self._clear_at >= cfg.view_alert_s:
+            self.placed, self._told_to_move = False, True
+            return [Event.OUT_OF_VIEW]
+        return []
 
     def _work(self, t: float, dt: float, obs: Observation | None) -> list[Event]:
         if obs is not None:

@@ -29,6 +29,7 @@ class Observation:
     still: bool = False
     waved: bool = False
     got_up: bool = False  # 마지막 질문 뒤에 일어났는지
+    clear: bool = False  # 몸통이 보이고, 누워도 찾을 수 있는 거리에 있는지
 
 
 def _mid(p: Person, a: int, b: int, min_conf: float) -> np.ndarray | None:
@@ -131,12 +132,20 @@ class Observer:
     def update(self, t: float, person: Person | None) -> Observation | None:
         if person is None:
             return None
-        self.history.append((t, person, body_scale(person, self.cfg)))
+        scale = body_scale(person, self.cfg)
+        self.history.append((t, person, scale))
         keep = max(self.cfg.motion_window_s, self.cfg.wave_window_s)
         while self.history[0][0] < t - keep:
             self.history.popleft()
         self.posture = classify(person, self.cfg)
-        return Observation(self.posture, self._still(t, self.posture), self._waved(t), self._got_up(person))
+        in_range = self.cfg.view_min <= scale / person.frame <= self.cfg.view_max
+        return Observation(
+            self.posture,
+            still=self._still(t, self.posture),
+            waved=self._waved(t),
+            got_up=self._got_up(person),
+            clear=in_range and self.posture is not Posture.UNKNOWN,
+        )
 
     def _recent(self, t: float, window: float) -> list[tuple[float, Person, float]]:
         return [h for h in self.history if h[0] >= t - window]

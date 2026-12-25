@@ -6,6 +6,7 @@ CFG = Config()
 LYING = Observation(Posture.LYING, still=True)
 SITTING = Observation(Posture.SITTING, still=True)
 WORKING = Observation(Posture.SITTING)
+VIEW = (Event.IN_VIEW, Event.OUT_OF_VIEW)
 WALKING = Observation(Posture.STANDING, got_up=True)
 
 
@@ -21,7 +22,11 @@ class Run:
 
     @property
     def events(self):
-        return [e for _, e in self.log]
+        return [e for _, e in self.log if e not in VIEW]
+
+    @property
+    def view(self):
+        return [e for _, e in self.log if e in VIEW]
 
     def when(self, event):
         return next(t for t, e in self.log if e is event)
@@ -122,3 +127,41 @@ def test_leaving_resets_work_time():
 def test_short_break_keeps_work_time():
     r = Run().play(WORKING, 3000, step=0.5).play(None, 60, step=0.5).play(WORKING, 700, step=0.5)
     assert r.events == [Event.REST_ADVICE]
+
+
+CLEAR = Observation(Posture.STANDING, clear=True)
+FAR = Observation(Posture.STANDING)  # 보이지만 누우면 못 찾는 거리
+
+
+def test_says_once_when_placed_well():
+    r = Run().play(CLEAR, 600)
+    assert r.view == [Event.IN_VIEW] and r.when(Event.IN_VIEW) <= 4 and r.m.placed
+    assert Run().play(CLEAR, 2).view == []  # 지나가는 사람
+
+
+def test_short_absence_is_not_a_move_but_a_long_one_is():
+    assert Run().play(CLEAR, 10).play(None, 20).play(CLEAR, 10).view == [Event.IN_VIEW]
+    assert Run().play(CLEAR, 10).play(None, 40).play(CLEAR, 10).view == [Event.IN_VIEW] * 2
+
+
+def test_asks_to_be_moved_once_after_five_minutes():
+    for obs in (None, FAR):
+        assert Run().play(CLEAR, 10).play(obs, 290).view == [Event.IN_VIEW]
+        r = Run().play(CLEAR, 10).play(obs, 1200)
+        assert r.view == [Event.IN_VIEW, Event.OUT_OF_VIEW] and not r.m.placed
+        assert r.play(CLEAR, 5).view[-1] is Event.IN_VIEW
+    assert Run().play(None, 1200).view == [Event.OUT_OF_VIEW]
+
+
+def test_does_not_say_seen_well_to_a_lying_person():
+    r = Run().play(Observation(Posture.LYING, still=True, clear=True), 30)
+    assert r.view == [] and r.events == [Event.ASK, Event.ALARM_FALL]
+
+
+def test_no_placement_voice_during_an_alarm():
+    r = Run().play(CLEAR, 10)
+    r.m.press_help()
+    assert r.play(None, 1200).view == [Event.IN_VIEW]
+    r.m.press_ok()
+    assert r.play(None, 290).view == [Event.IN_VIEW]
+    assert r.play(None, 20).view == [Event.IN_VIEW, Event.OUT_OF_VIEW]

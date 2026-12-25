@@ -85,6 +85,7 @@ class Screen:
             detail = "사람 없음"
         else:
             detail = f"{obs.posture.value} · {'움직임 없음' if obs.still else '움직임 있음'}"
+        detail += f" · 위치 {'좋음' if machine.placed else '확인 중'}"
         detail += f" · 작업 {int(machine.work_s // 60)}분 {int(machine.work_s % 60)}초 · {fps:.0f} FPS"
 
         img = Image.fromarray(cv2.cvtColor(out, cv2.COLOR_BGR2RGB))
@@ -101,7 +102,11 @@ class Screen:
 
 def react(events: list[Event], speaker: outputs.Speaker, lora: outputs.FakeLoRa) -> None:
     for e in events:
-        if e is Event.REST_ADVICE:
+        if e is Event.IN_VIEW:
+            speaker.say(outputs.IN_VIEW_TEXT)
+        elif e is Event.OUT_OF_VIEW:
+            speaker.say(outputs.OUT_OF_VIEW_TEXT)
+        elif e is Event.REST_ADVICE:
             speaker.say(outputs.REST_TEXT)
         elif e is Event.ASK:
             speaker.say(outputs.ASK_TEXT)

@@ -14,6 +14,15 @@ class Config:
     work_limit_s: float = 3600.0  # 연속 작업 -> 휴식 권고
     away_reset_s: float = 300.0  # 이만큼 자리를 비우면 작업 시간을 0으로
 
+    # 꽂은 자리 안내
+    view_settle_s: float = 3.0  # 알맞은 거리에서 이만큼 이어서 보이면 "잘 보여요"
+    view_lost_s: float = 30.0  # 이만큼 안 보였다가 다시 보이면 옮겨 꽂은 것으로 보고 다시 알린다
+    view_alert_s: float = 300.0  # 이만큼 제대로 못 보면 "옮겨 주세요"
+    # 몸 크기(몸통 길이쯤)를 화면의 긴 변으로 나눈 값. 화각 70도에서 대략 4~6m에 해당한다.
+    # 멀리 서 있는 사람은 보여도, 누우면 못 찾는다. 모델 입력(640px)을 키우면 view_min을 낮춘다.
+    view_min: float = 0.055
+    view_max: float = 0.10  # 이보다 크면 너무 가까워 누운 자세를 앉은 것으로 잘못 보기 쉽다
+
     # 사람을 놓쳤을 때 직전 상태를 유지하는 시간 (초)
     lost_hold_s: float = 5.0
     lost_lying_hold_s: float = 30.0  # 누운 사람은 모델이 자주 놓치므로 더 길게
@@ -50,5 +59,11 @@ class Config:
     def fast(self) -> "Config":
         """시연용. 오래 기다려야 하는 기준만 줄인다."""
         return replace(
-            self, idle_still_s=20.0, cooldown_s=30.0, work_limit_s=60.0, away_reset_s=20.0
+            self,
+            idle_still_s=20.0,
+            cooldown_s=30.0,
+            work_limit_s=60.0,
+            away_reset_s=20.0,
+            view_lost_s=10.0,
+            view_alert_s=20.0,
         )

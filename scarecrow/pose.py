@@ -26,6 +26,7 @@ class Person:
     xy: np.ndarray  # (17, 2) 픽셀 좌표, y는 아래로 갈수록 커진다
     conf: np.ndarray  # (17,)
     box: tuple[float, float, float, float]  # x1, y1, x2, y2
+    frame: float = 640.0  # 화면의 긴 변(픽셀)
 
 
 class YoloPose:
@@ -49,4 +50,5 @@ class YoloPose:
             xy=r.keypoints.xy[i].cpu().numpy(),
             conf=r.keypoints.conf[i].cpu().numpy(),
             box=tuple(float(v) for v in boxes[i]),
+            frame=float(max(frame.shape[:2])),
         )

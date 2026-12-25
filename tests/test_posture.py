@@ -185,3 +185,15 @@ def test_uncertain_wrist_jumping_is_not_waving():
         return p
 
     assert not run(make).waved
+
+
+@pytest.mark.parametrize("pose", [STANDING_3D, KNEELING_TOWARD, SQUATTING_TOWARD])
+@pytest.mark.parametrize("distance, clear", [(2.5, False), (4.0, True), (5.0, True), (7.0, False), (10.0, False)])
+def test_clear_only_where_a_fall_would_be_found(pose, distance, clear):
+    assert run(lambda t: seen_by_camera(pose, distance), seconds=1).clear is clear
+
+
+def test_hidden_torso_is_not_clear():
+    p = seen_by_camera(STANDING_3D)
+    p.conf[[5, 6]] = 0.1
+    assert not run(lambda t: p, seconds=1).clear
