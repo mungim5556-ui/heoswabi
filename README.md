@@ -61,6 +61,7 @@ python -m scarecrow.app --fast
 | `scarecrow/outputs.py` | 사이렌, 음성, LoRa 알림(지금은 모의 송신) |
 | `scarecrow/app.py` | 실행과 화면 표시 |
 | `tools/evaluate.py` | 시험 영상 평가 ([촬영 안내](docs/test-plan.md)) |
+| `demo/index.html` | 브라우저에서 눌러 보는 동작 모형. 실제 감지는 하지 않음 |
 
 테스트: `python -m pytest`
 
