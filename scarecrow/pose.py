@@ -35,10 +35,12 @@ class YoloPose:
         self.model = YOLO(model)
         self.imgsz = imgsz
         self.conf = conf
+        self.ms = (0.0, 0.0, 0.0)  # 마지막 장면의 전처리, 추론, 후처리 시간
 
     def __call__(self, frame: np.ndarray) -> Person | None:
         """가장 크게 잡힌 한 사람. 없으면 None."""
         r = self.model.predict(frame, imgsz=self.imgsz, conf=self.conf, classes=[0], verbose=False)[0]
+        self.ms = tuple(r.speed[k] for k in ("preprocess", "inference", "postprocess"))
         if r.boxes is None or len(r.boxes) == 0:
             return None
         boxes = r.boxes.xyxy.cpu().numpy()

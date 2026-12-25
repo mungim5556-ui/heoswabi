@@ -1,5 +1,6 @@
-ultralytics>=8.4
-opencv-python
-numpy
-pillow
-pytest
+# Python 3.13에서 확인한 버전. numpy 때문에 3.12 이상이 필요하다.
+ultralytics==8.4.254
+opencv-python==5.1.0.95
+numpy==2.5.5
+pillow==13.0.0
+pytest==9.2.0

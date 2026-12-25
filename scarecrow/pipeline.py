@@ -15,5 +15,5 @@ class Pipeline:
         obs = self.observer.update(t, person)
         events = self.machine.update(t, obs)
         if Event.ASK in events:
-            self.observer.forget_motion()
+            self.observer.asked()
         return obs, events

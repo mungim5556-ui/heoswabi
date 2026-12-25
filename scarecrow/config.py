@@ -7,6 +7,7 @@ from dataclasses import dataclass, replace
 class Config:
     # 상태 전이 (초)
     lying_still_s: float = 10.0  # 누운 채 움직임 없음 -> 확인 질문
+    lying_any_s: float = 60.0  # 움직임이 보여도 이만큼 누워 있으면 -> 확인 질문
     idle_still_s: float = 180.0  # 그 밖의 자세로 움직임 없음 -> 확인 질문
     answer_wait_s: float = 10.0  # 확인 질문 뒤 기다리는 시간
     cooldown_s: float = 300.0  # 취소 뒤 같은 자세면 다시 묻지 않는 시간
@@ -30,6 +31,11 @@ class Config:
     sitting_knee_drop: float = 0.4
     lying_box_ratio: float = 1.2  # 다리가 안 보일 때 쓰는 상자 가로/세로 비
 
+    # 머리나 발이 카메라를 향하게 누우면 몸통이 짧게 찍힌다. 길이는 어깨너비로 나눈 비율
+    toward_width: float = 1.2  # 어깨너비가 몸통 길이의 이 배수 이상이면 몸통이 카메라 쪽을 향함
+    toward_height: float = 1.8  # 머리부터 발까지의 세로 길이가 이보다 짧아야 누움
+    toward_leg_drop: float = 0.5  # 엉덩이-무릎 높이 차가 이보다 크면 다리로 버티고 있음
+
     # 움직임
     motion_window_s: float = 3.0
     still_motion: float = 0.15  # 관절 이동량이 이보다 작으면 "움직임 없음"
@@ -38,6 +44,8 @@ class Config:
     wave_turns: int = 2  # 방향이 바뀐 횟수
     wave_conf: float = 0.8  # 가려진 손목의 떨림을 대답으로 착각하지 않도록 더 엄격하게
     wave_seen: float = 0.8  # 창 안에서 손목이 위 신뢰도로 보여야 하는 비율
+    wave_raise: float = 0.2  # 손목이 어깨보다 이만큼 위에 있어야 팔을 들어 흔든 것으로 봄
+    rise: float = 0.5  # 질문 때보다 어깨가 이만큼 올라가야 일어난 것으로 봄
 
     def fast(self) -> "Config":
         """시연용. 오래 기다려야 하는 기준만 줄인다."""

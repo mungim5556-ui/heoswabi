@@ -115,11 +115,41 @@ def react(events: list[Event], speaker: outputs.Speaker, lora: outputs.FakeLoRa)
             lora.send(e.value)
 
 
+class SpeedLog:
+    """장면마다 걸린 시간을 CSV로 남기고, 끝날 때 요약을 출력한다.
+
+    전체는 장면을 받은 뒤부터 상태 판정까지이며 화면 그리기는 들어가지 않는다.
+    """
+
+    STAGES = ("전처리", "추론", "후처리", "판정", "전체")
+
+    def __init__(self, path: str):
+        self.file = open(path, "w", newline="", encoding="utf-8-sig")
+        self.csv = csv.writer(self.file)
+        self.csv.writerow(["시각(초)", *(f"{s}(ms)" for s in self.STAGES)])
+        self.rows: list[tuple[float, ...]] = []
+
+    def add(self, t: float, *ms: float) -> None:
+        self.rows.append(ms)
+        self.csv.writerow([f"{t:.2f}", *(f"{v:.2f}" for v in ms)])
+
+    def close(self) -> None:
+        self.file.close()
+        rows = np.array(self.rows[1:])  # 첫 장면은 모델 준비 시간이 섞인다
+        if not len(rows):
+            return
+        print(f"\n장면 {len(rows)}개의 처리 시간 (ms)")
+        for name, column in zip(self.STAGES, rows.T):
+            print(f"- {name}: 평균 {column.mean():.1f}, 느린 5% {np.percentile(column, 95):.1f}")
+        print(f"- 초당 처리할 수 있는 장면: {1000 / rows[:, -1].mean():.1f}")
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description="AI 허수아비 노트북 시제품")
     ap.add_argument("--source", default="0", help="카메라 번호 또는 영상 파일 경로 (기본: 0)")
     ap.add_argument("--fast", action="store_true", help="오래 기다리는 기준을 시연용으로 줄임")
     ap.add_argument("--log", metavar="CSV", help="상태가 바뀐 시각을 CSV로 저장")
+    ap.add_argument("--perf", metavar="CSV", help="장면마다 걸린 시간을 CSV로 저장하고 요약을 출력")
     ap.add_argument("--save", metavar="MP4", help="화면을 영상으로 저장")
     ap.add_argument("--headless", action="store_true", help="창을 띄우지 않음 (영상 파일 확인용)")
     ap.add_argument("--mute", action="store_true", help="소리 끄기")
@@ -135,13 +165,19 @@ def main(argv: list[str] | None = None) -> None:
     log = csv.writer(log_file) if log_file else None
     if log:
         log.writerow(["시각(초)", "사건", "상태", "자세"])
+    speed = SpeedLog(args.perf) if args.perf else None
 
     writer, start, fps, before = None, None, 0.0, time.perf_counter()
     try:
         for t, frame in read_frames(args.source):
             start = t if start is None else start
+            got = time.perf_counter()
             person = pose(frame)
+            seen = time.perf_counter()
             obs, events = pipeline.step(t, person)
+            if speed:
+                done = time.perf_counter()
+                speed.add(t - start, *pose.ms, (done - seen) * 1000, (done - got) * 1000)
 
             now = time.perf_counter()
             fps = 0.9 * fps + 0.1 / max(now - before, 1e-6) if fps else 1 / max(now - before, 1e-6)
@@ -180,6 +216,8 @@ def main(argv: list[str] | None = None) -> None:
             writer.release()
         if log_file:
             log_file.close()
+        if speed:
+            speed.close()
         if not args.headless:
             cv2.destroyAllWindows()
 

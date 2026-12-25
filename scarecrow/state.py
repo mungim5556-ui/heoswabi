@@ -53,6 +53,7 @@ class Machine:
         self._last_seen: float | None = None
         self._last_obs: Observation | None = None
         self._lying = _Timer(cfg.flicker_s)
+        self._lying_any = _Timer(cfg.flicker_s)
         self._idle = _Timer(cfg.flicker_s)
         self._rose = _Timer(0.0)
         self._changed = _Timer(0.0)
@@ -74,25 +75,28 @@ class Machine:
         else:
             obs = self._held(t)
 
-        lying_for = self._lying.update(t, obs is not None and obs.still and obs.posture is Posture.LYING)
+        lying = obs is not None and obs.posture is Posture.LYING
+        lying_for = self._lying.update(t, lying and obs.still)
+        # 관절이 떨리거나 팔다리만 조금 움직이면 "움직임 없음"이 되지 않는다. 그래도 놓치지 않게 한다.
+        lying_any_for = self._lying_any.update(t, lying)
         idle_for = self._idle.update(t, obs is not None and obs.still)
 
         events: list[Event] = []
         if self.state is State.NORMAL:
             events += self._work(t, dt, obs)
             if obs is not None and not self._quiet(t, obs.posture):
-                if lying_for >= cfg.lying_still_s:
+                if lying_for >= cfg.lying_still_s or lying_any_for >= cfg.lying_any_s:
                     events += self._ask(t, Posture.LYING)
                 elif idle_for >= cfg.idle_still_s:
                     events += self._ask(t, obs.posture)
         elif self.state is State.CHECK:
-            if seen and self._answered(t, obs):
+            if seen and (obs.waved or self._rose.update(t, obs.got_up) >= cfg.settle_s):
                 self._to_normal(t, obs.posture)
                 events.append(Event.ANSWERED)
             elif t - self._asked_at >= cfg.answer_wait_s:
                 # 질문 뒤 화면에서 사라진 경우도 반응이 없는 것으로 본다.
-                lying = self._asked_posture is Posture.LYING
-                events += self._alarm(Event.ALARM_FALL if lying else Event.ALARM_IDLE)
+                fell = self._asked_posture is Posture.LYING
+                events += self._alarm(Event.ALARM_FALL if fell else Event.ALARM_IDLE)
         return events
 
     def press_help(self) -> list[Event]:
@@ -146,13 +150,6 @@ class Machine:
         self._rose.reset()
         return [Event.ASK]
 
-    def _answered(self, t: float, obs: Observation) -> bool:
-        if self._asked_posture is Posture.LYING:
-            rose = obs.posture in (Posture.SITTING, Posture.STANDING)
-        else:
-            rose = obs.posture is Posture.STANDING and not obs.still
-        return obs.waved or self._rose.update(t, rose) >= self.cfg.settle_s
-
     def _alarm(self, cause: Event) -> list[Event]:
         self.state = State.ALARM
         self._alarm_cause = cause
@@ -162,6 +159,7 @@ class Machine:
         self.state = State.NORMAL
         self._alarm_cause = None
         self._lying.reset()
+        self._lying_any.reset()
         self._idle.reset()
         self._changed.reset()
         self._quiet_until = t + self.cfg.cooldown_s

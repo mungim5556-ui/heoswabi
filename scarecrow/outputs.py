@@ -11,7 +11,7 @@ import threading
 import wave
 from pathlib import Path
 
-ASK_TEXT = "괜찮으세요? 괜찮으시면 일어나거나 팔을 흔들어 주세요."
+ASK_TEXT = "괜찮으세요? 괜찮으시면 일어나거나 팔을 들어 흔들어 주세요."
 REST_TEXT = "오래 일하셨어요. 그늘에서 쉬고 물을 드세요."
 HELP_TEXT = "도움을 요청하고 있어요."
 CANCEL_TEXT = "알겠습니다. 경보를 멈출게요."

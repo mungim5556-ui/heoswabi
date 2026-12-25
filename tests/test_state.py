@@ -5,8 +5,8 @@ from scarecrow.state import Event, Machine, State
 CFG = Config()
 LYING = Observation(Posture.LYING, still=True)
 SITTING = Observation(Posture.SITTING, still=True)
-WORKING = Observation(Posture.SITTING, still=False)
-WALKING = Observation(Posture.STANDING, still=False)
+WORKING = Observation(Posture.SITTING)
+WALKING = Observation(Posture.STANDING, got_up=True)
 
 
 class Run:
@@ -54,6 +54,21 @@ def test_getting_up_answers_but_one_bad_frame_does_not():
     r = Run().play(LYING, 12).play(WALKING, 0.2).play(LYING, 12)
     assert r.events == [Event.ASK, Event.ALARM_FALL]
     assert Run().play(LYING, 12).play(WALKING, 3).events == [Event.ASK, Event.ANSWERED]
+
+
+def test_question_is_not_answered_by_posture_alone():
+    # 발을 카메라 쪽으로 두고 쓰러지면 "서 있음"으로 보일 수 있다.
+    # 질문 직후 움직임을 아직 모르는 동안 그 자세를 대답으로 치면 경보가 취소된다.
+    r = Run().play(Observation(Posture.STANDING, still=True), 181).play(Observation(Posture.STANDING), 12)
+    assert r.events == [Event.ASK, Event.ALARM_IDLE]
+    assert Run().play(LYING, 12).play(WORKING, 12).events == [Event.ASK, Event.ALARM_FALL]
+
+
+def test_lying_with_some_motion_is_asked_within_a_minute():
+    r = Run().play(WALKING, 5).play(Observation(Posture.LYING), 75)
+    assert r.events == [Event.ASK, Event.ALARM_FALL]
+    assert 65 <= r.when(Event.ASK) <= 66
+    assert Run().play(Observation(Posture.LYING), 50).play(WALKING, 5).play(Observation(Posture.LYING), 50).events == []
 
 
 def test_disappearing_after_question_is_no_answer():
